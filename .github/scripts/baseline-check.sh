@@ -18,6 +18,10 @@ set -uo pipefail
 step="$1"
 script="$2"
 file=".github/baseline/$step.txt"
+# A baseline written for one Node.js major (`<step>.node<major>.txt`) wins over the common one: a
+# tool (tsup's declaration build) can report a different subset of the same errors on another major.
+major="$(node -p 'process.versions.node.split(".")[0]')"
+if [ -f ".github/baseline/$step.node$major.txt" ]; then file=".github/baseline/$step.node$major.txt"; fi
 out="$(mktemp)"
 found="$(mktemp)"
 
