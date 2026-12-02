@@ -1,2 +1,7 @@
+tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > carries the error in the fallback event under onError fallback
+tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > carries the error in the skipped event under onError skip
 tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > converts the stored record to an executable rule
+tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > fails the node when a stored record is tampered
 tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > handles effectiveUntil
+tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > keeps the fields of the stored definition, so core accepts its checksum
+tests/unit/resolver/RuleStoreResolver.test.ts > RuleStoreResolver > resolves a saved rule that core applies
