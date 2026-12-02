@@ -18,10 +18,6 @@ set -uo pipefail
 step="$1"
 script="$2"
 file=".github/baseline/$step.txt"
-# A baseline written for one Node.js major (`<step>.node<major>.txt`) wins over the common one: a
-# tool (tsup's declaration build) can report a different subset of the same errors on another major.
-major="$(node -p 'process.versions.node.split(".")[0]')"
-if [ -f ".github/baseline/$step.node$major.txt" ]; then file=".github/baseline/$step.node$major.txt"; fi
 out="$(mktemp)"
 found="$(mktemp)"
 
@@ -46,6 +42,40 @@ node -e '
 
 if [ "${BASELINE_RECORD:-}" = 1 ]; then
   echo "::group::baseline of $step"; cat "$found"; echo "::endgroup::"
+  exit 0
+fi
+
+if [ "$step" = build ]; then
+  # The declaration build (tsup) prints a different subset of the same errors from one run to the
+  # next, so it has no baseline of its own: it must fail while the typecheck baseline is not empty
+  # (a build that went green is a gone failure: shrink the typecheck baseline in the same pull
+  # request), and every diagnostic it prints must be a line of the typecheck baseline.
+  typecheck=".github/baseline/typecheck.txt"
+  known="$(mktemp)"
+  if [ -f "$typecheck" ]; then LC_ALL=C sort "$typecheck" > "$known"; else : > "$known"; fi
+  if [ "$status" -eq 0 ]; then
+    if [ -s "$known" ]; then
+      echo "::error::The build succeeded while $typecheck lists failures: a failure is gone, shrink the baseline in this pull request."
+      exit 1
+    fi
+    echo "The build succeeds and the typecheck baseline is empty."
+    exit 0
+  fi
+  if [ ! -s "$known" ]; then
+    echo "::error::The build fails and $typecheck is empty: a new failure."
+    exit 1
+  fi
+  if [ ! -s "$found" ] || grep -qx 'exit [0-9]* without diagnostics' "$found"; then
+    echo "::error::The build failed without a readable diagnostic."
+    exit 1
+  fi
+  outside="$(LC_ALL=C sort -u "$found" | LC_ALL=C comm -23 - "$known")"
+  if [ -n "$outside" ]; then
+    echo "$outside" | sed 's/^/+/'
+    echo "::error::The build prints diagnostics that are not in $typecheck (a + line is a new error)."
+    exit 1
+  fi
+  echo "The build fails as the typecheck baseline says, with $(wc -l < "$found") diagnostics, all listed in it."
   exit 0
 fi
 
